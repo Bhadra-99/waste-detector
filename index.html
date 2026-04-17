@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Skin Analyzer PRO+</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;700&display=swap" rel="stylesheet">
+
+<style>
+body {
+  margin: 0;
+  font-family: 'Poppins';
+  background: linear-gradient(-45deg, #1f1c2c, #928dab, #ff758c);
+  background-size: 400% 400%;
+  animation: bg 10s infinite;
+  color: white;
+  text-align: center;
+}
+
+@keyframes bg {
+  0% {background-position:0%}
+  50% {background-position:100%}
+  100% {background-position:0%}
+}
+
+.container {
+  margin: auto;
+  margin-top: 30px;
+  padding: 20px;
+  width: 90%;
+  max-width: 400px;
+  background: rgba(255,255,255,0.1);
+  border-radius: 20px;
+  backdrop-filter: blur(15px);
+}
+
+img, video {
+  width: 100%;
+  border-radius: 15px;
+  margin-top: 10px;
+}
+
+button {
+  margin-top: 10px;
+  padding: 10px;
+  width: 100%;
+  border-radius: 10px;
+  border: none;
+  background: #ff758c;
+  color: white;
+  cursor: pointer;
+}
+
+canvas {
+  margin-top: 10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <h2>🧠 Skin Analyzer PRO+</h2>
+
+  <input type="file" id="imageUpload">
+  <img id="preview">
+
+  <button onclick="startCamera()">📷 Use Camera</button>
+  <video id="camera" autoplay></video>
+
+  <button onclick="predict()">Analyze</button>
+
+  <canvas id="chart"></canvas>
+
+  <div id="result"></div>
+
+  <button onclick="downloadPDF()">📄 Download Report</button>
+</div>
+
+<script>
+let model;
+const URL = "./model/";
+let lastResult = "";
+
+async function loadModel(){
+  model = await tmImage.load(URL+"model.json", URL+"metadata.json");
+}
+loadModel();
+
+const preview = document.getElementById("preview");
+const video = document.getElementById("camera");
+
+document.getElementById("imageUpload").addEventListener("change", e=>{
+  preview.src = URL.createObjectURL(e.target.files[0]);
+});
+
+function startCamera(){
+  navigator.mediaDevices.getUserMedia({video:true})
+    .then(stream => video.srcObject = stream);
+}
+
+async function predict(){
+  let source = preview.style.display !== "none" ? preview : video;
+
+  const preds = await model.predict(source);
+
+  let labels = preds.map(p=>p.className);
+  let data = preds.map(p=>(p.probability*100).toFixed(1));
+
+  let highest = preds.reduce((a,b)=>a.probability>b.probability?a:b);
+
+  lastResult = `Condition: ${highest.className}, Confidence: ${(highest.probability*100).toFixed(2)}%`;
+
+  // Voice
+  speechSynthesis.speak(new SpeechSynthesisUtterance(lastResult));
+
+  // Chart
+  new Chart(document.getElementById("chart"), {
+    type: "pie",
+    data: {
+      labels: labels,
+      datasets: [{ data: data }]
+    }
+  });
+
+  document.getElementById("result").innerHTML = lastResult;
+}
+
+// PDF
+function downloadPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  doc.text("AI Skin Analysis Report", 10, 10);
+  doc.text(lastResult, 10, 20);
+  doc.save("report.pdf");
+}
+</script>
+
+</body>
+</html>
